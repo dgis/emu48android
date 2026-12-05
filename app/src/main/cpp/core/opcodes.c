@@ -2459,4 +2459,166 @@ VOID o81B1(LPBYTE I)
 	}
 	return;
 }
+// The skip family of the ARM-based calculators.  B counts nested secondaries
+// with its low 32 bits.  Each of these opcodes ends by returning through the
+// hardware return stack; a walk first puts D1 and B back from the two cells
+// SKIP filled and clears carry.  The cells belong to the calculator, not to a
+// document: SKIP and the end of its walk always run back to back.
+DWORD dwSkipD1 = 0;							// the Saturnator's cell 0xCB0 (D1)
+DWORD dwSkipB = 0;							// the Saturnator's cell 0xCB4 (B)
+
+// the walk at 0x2B724 of the Saturnator; TRUE when a tag sent PC away
+static BOOL SkipObjects(BOOL linked)
+{
+	BYTE p[5];
+	DWORD dwTarget;
+
+	for (;;)
+	{
+		if (linked)							// D1 = the link at D0, D0 = D0+5
+		{
+			Nread(p,w.d0,5);
+			w.d1 = Npack(p,5);
+			w.d0 = (w.d0 + 5) & 0xFFFFF;
+		}
+		linked = TRUE;
+		Nread(p,w.d1,5);					// the prologue of the object at D1
+		dwTarget = Npack(p,5);
+		if (dwTarget == 0x28FC)				// a tag keeps its destination in front of it
+		{
+			Nread(p,(w.d1 - 5) & 0xFFFFF,5);
+			dwTarget = Npack(p,5);
+			if (dwTarget != 0x3077)			// not the marker: go there
+			{
+				w.pc = dwTarget;
+				return TRUE;
+			}
+			Nunpack(w.B,Npack(w.B,8) + 1,8);
+		}
+		else
+		{
+			if (dwTarget == 0x3130)			// the end of a secondary
+			{
+				DWORD dwB = Npack(w.B,8);
+
+				Nunpack(w.B,dwB - 1,8);
+				if (dwB == 0)				// it was the one to stop at
+				{
+					w.d0 = (w.d0 - 5) & 0xFFFFF;
+					return FALSE;
+				}
+			}
+		}
+		if (Npack(w.B,8) == 0) return FALSE;
+	}
+}
+
+static VOID SkipEnd(VOID)
+{
+	Nunpack(w.B,dwSkipB,8);
+	w.d1 = dwSkipD1;
+	w.carry = FALSE;
+	w.pc = rstkpop();
+	return;
+}
+
+#define APPLE81B	if (cCurrentRomType!='Q' && cCurrentRomType!='2' && cCurrentRomType!='P') { o_invalid4(I); return; }
+
+VOID o81B8(LPBYTE I) // SKPTOP: skip the object linked at D0
+{
+	APPLE81B;
+	w.cycles += 48;
+	if (!SkipObjects(TRUE)) SkipEnd();
+	return;
+}
+
+VOID o81B9(LPBYTE I) // SKBOT: the same while B is nonzero
+{
+	APPLE81B;
+	w.cycles += 48;
+	if (Npack(w.B,8) == 0 || !SkipObjects(TRUE)) SkipEnd();
+	return;
+}
+
+VOID o81BA(LPBYTE I) // SKIP: from the link at D0, or from A when ST bit 1 is set
+{
+	BOOL away;
+
+	APPLE81B;
+	w.cycles += 48;
+	dwSkipD1 = w.d1 & 0xFFFFF;
+	dwSkipB = Npack(w.B,8);
+	w.P = 0;
+	PCHANGED;
+	Nunpack(w.B,0,8);
+	if (w.ST[0] & 2)
+	{
+		w.d1 = Npack(w.A,5);
+		away = SkipObjects(FALSE);
+	}
+	else
+	{
+		away = SkipObjects(TRUE);
+	}
+	if (!away) SkipEnd();
+	return;
+}
+
+VOID o81BB(LPBYTE I) // SKPLEN: D0 = D0 + the length at D0
+{
+	BYTE p[5];
+
+	APPLE81B;
+	w.cycles += 48;
+	Nread(p,w.d0,5);
+	w.d0 = (w.d0 + Npack(p,5)) & 0xFFFFF;
+	if (Npack(w.B,8) == 0 || !SkipObjects(TRUE)) SkipEnd();
+	return;
+}
+
+VOID o81BC(LPBYTE I) // SKPID: D0 = D0 + 2 * the byte at D0 + 2
+{
+	BYTE p[2];
+
+	APPLE81B;
+	w.cycles += 48;
+	Nread(p,w.d0,2);
+	w.d0 = (w.d0 + 2 * Npack(p,2) + 2) & 0xFFFFF;
+	if (Npack(w.B,8) == 0 || !SkipObjects(TRUE)) SkipEnd();
+	return;
+}
+
+VOID o81BD(LPBYTE I) // $SEMI: D0 = the link in front of B, D = D+1, then LOOP
+{
+	BYTE p[5];
+
+	APPLE81B;
+	w.cycles += 64;
+	Nunpack(w.B,Npack(w.B,8) - 5,8);
+	Nread(p,Npack(w.B,5),5);
+	w.d0 = Npack(p,5);
+	Nunpack(w.D,Npack(w.D,8) + 1,8);
+	o80B00();
+	return;
+}
+
+VOID o81BE(LPBYTE I) // DOCOL: D0 goes in front of B, D0 = A+5, then LOOP
+{
+	BYTE p[5];
+
+	APPLE81B;
+	w.cycles += 64;
+	if (w.carry)							// the caller has no room for the link
+	{
+		w.pc = 0x2E15;						// the Saturnator's error address
+		return;
+	}
+	Nunpack(p,w.d0,5);
+	Nwrite(p,Npack(w.B,5),5);
+	Nunpack(w.B,Npack(w.B,8) + 5,8);
+	w.d0 = (Npack(w.A,5) + 5) & 0xFFFFF;
+	o80B00();
+	return;
+}
+
 ////////////////////////////

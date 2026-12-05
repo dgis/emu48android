@@ -53,6 +53,31 @@ DWORD GetLastError(VOID) {
 	return NO_ERROR;
 }
 
+VOID SetLastError(DWORD dwErrCode) {
+	//TODO
+}
+
+BOOL GetFileTime(HANDLE hFile, LPFILETIME lpCreationTime, LPFILETIME lpLastAccessTime, LPFILETIME lpLastWriteTime) {
+	return TRUE;
+}
+
+BOOL FlushFileBuffers(HANDLE hFile) {
+	return TRUE;
+}
+
+BOOL DeleteFile(LPCTSTR lpFileName) {
+	return unlink(lpFileName) == 0;
+}
+
+LONG CompareFileTime(CONST FILETIME *lpFileTime1, CONST FILETIME *lpFileTime2) {
+	if (!lpFileTime1 || !lpFileTime2) return 0;
+	if (lpFileTime1->dwHighDateTime != lpFileTime2->dwHighDateTime)
+		return lpFileTime1->dwHighDateTime < lpFileTime2->dwHighDateTime ? -1 : 1;
+	if (lpFileTime1->dwLowDateTime != lpFileTime2->dwLowDateTime)
+		return lpFileTime1->dwLowDateTime < lpFileTime2->dwLowDateTime ? -1 : 1;
+	return 0;
+}
+
 
 static void initTimer();
 
@@ -73,10 +98,6 @@ void win32Init() {
 	comPrefixLength = _tcslen(comPrefix);
 
 	rootBITMAP = CreateCompatibleBitmap(NULL, 0, 0);
-}
-
-int abs(int i) {
-	return i < 0 ? -i : i;
 }
 
 

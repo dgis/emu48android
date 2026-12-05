@@ -56,3 +56,9 @@ VOID CreateBackupBreakpointList(VOID) {
 VOID RestoreBackupBreakpointList(VOID) {
     return;
 }
+
+// EXMSGBOX.C
+int AppMessageBox(HWND hwndParent, LPCTSTR lpText, LPCTSTR lpCaption, UINT uType)
+{
+	return MessageBox(hwndParent, lpText, lpCaption, uType);
+}

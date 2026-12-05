@@ -165,10 +165,10 @@ LRESULT OnToolMacroNew(VOID)
 
 	nMacroState = MACRO_NEW;
 
-	MessageBox(hWnd,
-			   _T("Press OK to begin to record the Macro."),
-			   _T("Macro Recorder"),
-			   MB_OK|MB_ICONINFORMATION);
+	AppMessageBox(hWnd,
+				  _T("Press OK to begin to record the Macro."),
+				  _T("Macro Recorder"),
+				  MB_OK|MB_ICONINFORMATION);
 
 	dwTimeRef = GetTickCount();				// time reference
 	return 0;
@@ -211,10 +211,10 @@ LRESULT OnToolMacroPlay(VOID)
 	if (   dwRead != sizeof(byHeader)
 		|| memcmp(byHeader,KEYMACROHEAD,dwRead) != 0)
 	{
-		MessageBox(hWnd,
-				   _T("Wrong keyboard macro file format."),
-				   _T("Macro Recorder"),
-				   MB_OK|MB_ICONSTOP);
+		AppMessageBox(hWnd,
+					  _T("Wrong keyboard macro file format."),
+					  _T("Macro Recorder"),
+					  MB_OK|MB_ICONSTOP);
 		CloseHandle(hMacroFile);
 		return 0;
 	}

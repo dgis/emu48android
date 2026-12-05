@@ -443,3 +443,12 @@ extern VOID o_goyes3(LPBYTE I);
 extern VOID o_goyes5(LPBYTE I);
 
 extern VOID o81B1(LPBYTE I); // beep patch
+extern VOID o81B8(LPBYTE I); // Apple: SKPTOP
+extern VOID o81B9(LPBYTE I); // Apple: SKBOT
+extern VOID o81BA(LPBYTE I); // Apple: SKIP
+extern VOID o81BB(LPBYTE I); // Apple: SKPLEN
+extern VOID o81BC(LPBYTE I); // Apple: SKPID
+extern VOID o81BD(LPBYTE I); // Apple: $SEMI
+extern VOID o81BE(LPBYTE I); // Apple: DOCOL
+extern DWORD dwSkipD1;		// the two cells the Apple skip family keeps between SKIP and the end of its walk
+extern DWORD dwSkipB;

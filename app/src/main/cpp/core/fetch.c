@@ -328,13 +328,13 @@ static JMPTAB o81B_[] =
 	{ (LPCVOID) o81B5,		F },
 	{ (LPCVOID) o81B6,		F },
 	{ (LPCVOID) o81B7,		F },
-	{ (LPCVOID) o_invalid4,	F },			// Apple: SKPTOP
-	{ (LPCVOID) o_invalid4,	F },			// Apple: SKBOT
-	{ (LPCVOID) o_invalid4,	F },			// Apple: SKIP
-	{ (LPCVOID) o_invalid4,	F },			// Apple: SKPLEN
-	{ (LPCVOID) o_invalid4,	F },			// Apple: SKPID
-	{ (LPCVOID) o_invalid4,	F },			// Apple: $SEMI
-	{ (LPCVOID) o_invalid4,	F },			// Apple: DOCOL
+	{ (LPCVOID) o81B8,		F },			// Apple: SKPTOP
+	{ (LPCVOID) o81B9,		F },			// Apple: SKBOT
+	{ (LPCVOID) o81BA,		F },			// Apple: SKIP
+	{ (LPCVOID) o81BB,		F },			// Apple: SKPLEN
+	{ (LPCVOID) o81BC,		F },			// Apple: SKPID
+	{ (LPCVOID) o81BD,		F },			// Apple: $SEMI
+	{ (LPCVOID) o81BE,		F },			// Apple: DOCOL
 	{ (LPCVOID) o_invalid4,	F }
 };
 

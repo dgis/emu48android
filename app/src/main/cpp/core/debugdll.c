@@ -119,7 +119,7 @@ BOOL CheckBreakpoint(DWORD dwAddr, DWORD dwRange, UINT nType)
 
 		// adress in ROM area
 		if (I >= pbyRom && I < pbyRom + dwRomSize)
-			dwRomAddr = I - pbyRom;			// linear ROM address
+			dwRomAddr = (DWORD)(I - pbyRom);// linear ROM address
 	}
 
 	for (i = 0; i < wBreakpointCount; ++i)	// scan all breakpoints

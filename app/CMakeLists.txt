@@ -73,12 +73,13 @@ add_library( # Sets the name of the library.
 #        src/main/cpp/core/debugger.c
         src/main/cpp/core/disasm.c
         src/main/cpp/core/dismem.c
-#		src/main/cpp/core/display.c
-		src/main/cpp/patch/display_ex.c
+#        src/main/cpp/core/display.c
+        src/main/cpp/patch/display_ex.c
         src/main/cpp/core/disrpl.c
 #        src/main/cpp/core/Emu48.c #-> To rewrite
         src/main/cpp/core/engine.c
 #        src/main/cpp/core/external.c # Removed 167/166+
+        src/main/cpp/core/fat16.c
         src/main/cpp/core/fetch.c
         src/main/cpp/core/files.c
         src/main/cpp/core/i28f160.c
@@ -91,10 +92,11 @@ add_library( # Sets the name of the library.
         src/main/cpp/core/mru.c
         src/main/cpp/core/opcodes.c
         src/main/cpp/core/pch.c
-#		src/main/cpp/core/pngcrc.c # Disabled to use new CRC function from lodepng.
+#        src/main/cpp/core/pngcrc.c # Disabled to use new CRC function from lodepng.
         src/main/cpp/core/redeye.c
-		src/main/cpp/core/romcrc.c
+        src/main/cpp/core/romcrc.c
         src/main/cpp/core/rpl.c
+        src/main/cpp/core/sdcard.c
         src/main/cpp/core/serial.c
         src/main/cpp/core/settings.c
 #        src/main/cpp/core/sndenum.c

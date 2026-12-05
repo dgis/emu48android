@@ -50,7 +50,7 @@
 #define IDC_HAND            MAKEINTRESOURCE(32649)
 #endif
 
-#if _MSC_VER <= 1200 // missing type definition in the MSVC6.0 SDK and earlier
+#if defined(_MSC_VER) && _MSC_VER <= 1200 // missing type definition in the MSVC6.0 SDK and earlier
 #define __unaligned
 #define SetWindowLongPtr	SetWindowLong
 #define GetWindowLongPtr	GetWindowLong
@@ -69,7 +69,7 @@ typedef LONG   LONG_PTR,  *PLONG_PTR;
 #define PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION 0x04
 #endif
 
-#if _MSC_VER <= 1900  // add until VS2015 from processthreadsapi.h
+#if defined(_MSC_VER) && _MSC_VER <= 1900  // add until VS2015 from processthreadsapi.h
 enum { ProcessPowerThrottling = 4 };
 
 typedef struct _PROCESS_POWER_THROTTLING_STATE {

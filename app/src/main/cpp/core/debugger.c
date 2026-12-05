@@ -2344,8 +2344,8 @@ static __inline BOOL OnFindOK(HWND hDlg,BOOL bASCII,DWORD *pdwAddrLast,INT nSear
 		}
 		else
 		{
-			MessageBox(hDlg,_T("Search string not found!"),_T("Find"),
-					   MB_APPLMODAL|MB_OK|MB_ICONEXCLAMATION|MB_SETFOREGROUND);
+			AppMessageBox(hDlg,_T("Search string not found!"),_T("Find"),
+						  MB_APPLMODAL|MB_OK|MB_ICONEXCLAMATION|MB_SETFOREGROUND);
 		}
 	}
 	return TRUE;

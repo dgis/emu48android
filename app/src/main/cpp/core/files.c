@@ -26,6 +26,7 @@ TCHAR  szCurrentFilename[MAX_PATH];
 TCHAR  szBackupFilename[MAX_PATH];
 TCHAR  szBufferFilename[MAX_PATH];
 TCHAR  szPort2Filename[MAX_PATH];
+TCHAR  szSdFilename[MAX_PATH];
 
 BOOL   bDocumentAvail = FALSE;				// document not available
 
@@ -847,6 +848,8 @@ VOID ResetDocument(VOID)
 	if (Port0) { free(Port0); Port0 = NULL; }
 	if (Port1) { free(Port1); Port1 = NULL; }
 	if (Port2) { free(Port2); Port2 = NULL; } else UnmapPort2();
+	SdCardClose();							// release the SD card of the HP49G+/HP50G
+	*szSdFilename = 0;						// no SD card
 	ZeroMemory(&Chipset,sizeof(Chipset));
 	ZeroMemory(&RMap,sizeof(RMap));			// delete MMU mappings
 	ZeroMemory(&WMap,sizeof(WMap));
@@ -1067,6 +1070,20 @@ BOOL OpenDocument(LPCTSTR szFilename)
 		goto restore;
 	}
 
+	if (*Chipset.szSdCard)					// HP49G+/HP50G: SD card equipped
+	{
+		#if defined _UNICODE
+		{
+			MultiByteToWideChar(CP_ACP,MB_PRECOMPOSED,Chipset.szSdCard,-1,
+								szSdFilename,ARRAYSIZEOF(szSdFilename));
+		}
+		#else
+		{
+			lstrcpy(szSdFilename,Chipset.szSdCard);
+		}
+		#endif
+	}
+
 	SetWindowLocation(hWnd,Chipset.nPosX,Chipset.nPosY);
 
 	while (TRUE)
@@ -1174,6 +1191,12 @@ BOOL OpenDocument(LPCTSTR szFilename)
 		if (pEmuDocumentNotify) pEmuDocumentNotify(szCurrentFilename);
 	#endif
 	SetWindowPathTitle(szCurrentFilename);	// update window title line
+	if (!SdCardOpen())						// the SD card the document names
+	{
+		InfoMessage(_T("The SD card image of this document is\n")
+					_T("missing or is not an SD card image.\n")
+					_T("The calculator runs without a card."));
+	}
 	bDocumentAvail = TRUE;					// document available
 	return TRUE;
 
@@ -1221,6 +1244,19 @@ BOOL SaveDocument(VOID)
 
 	CrcRom(&Chipset.wRomCrc);				// save fingerprint of ROM
 	CrcPort2(&Chipset.wPort2Crc);			// save fingerprint of port2
+
+	// HP49G+/HP50G: saved SD card file name in chipset
+	#if defined _UNICODE
+	{
+		WideCharToMultiByte(CP_ACP,WC_COMPOSITECHECK,
+							szSdFilename,-1,
+							Chipset.szSdCard,ARRAYSIZEOF(Chipset.szSdCard),NULL,NULL);
+	}
+	#else
+	{
+		lstrcpy(Chipset.szSdCard,szSdFilename);
+	}
+	#endif
 
 	nLength = lstrlen(szCurrentKml);
 	WriteFile(hCurrentFile, &nLength, sizeof(nLength), &lBytesWritten, NULL);
@@ -1405,6 +1441,7 @@ BOOL RestoreBackup(VOID)
 			MapPort2((nArgc < 3) ? szPort2Filename : ppArgv[2]);
 		}
 	}
+	SdCardOpen();							// the SD card of the restored document, reported when it was opened
 	Map(0x00,0xFF);							// update memory mapping
 	SetWindowPathTitle(szCurrentFilename);	// update window title line
 	SetWindowLocation(hWnd,Chipset.nPosX,Chipset.nPosY);

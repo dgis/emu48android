@@ -102,11 +102,11 @@ typedef struct
 	DWORD	start2, end2;
 
 	// CdB for HP: add apples header
-	DWORD   d0size;							// no. of header display lines
-	BYTE    d0memory[4096*2];				// memory for header display area
-	DWORD   d0offset;						// offset inside the header display for the content
-	DWORD   d0address;						// address in saturn addr area for d0memory (2 pages)
-//	BOOL    d0Cfig;							// modul configured
+	DWORD	d0size;							// no. of header display lines
+	BYTE	d0memory[4096*2];				// memory for header display area
+	DWORD	d0offset;						// offset inside the header display for the content
+	DWORD	d0address;						// address in saturn addr area for d0memory (2 pages)
+	CHAR	szSdCard[MAX_PATH];				// the SD card of the 49G+/50G: its image file, empty without one
 } Chipset_t;
 
 // additional Saturnator registers and Apple hardware
@@ -116,7 +116,6 @@ typedef struct
 
 	QWORD	fld[7];							// user defined field masks F1-F7
 
-	BOOL    d0Cfig;							// display memory modul configured
 	DWORD   d0address;						// address in saturn addr area for d0memory (2 pages)
 	DWORD   d0size;							// no. of header display lines
 	DWORD   d0offset;						// offset inside the display memory for the content

@@ -58,6 +58,12 @@ LINKS
 
 CHANGES
 
+Version 3.5 (2026-12-10)
+
+- Updated source code with Emu48 version 1.68+.
+- (TODO: Add SDCard support).
+
+
 Version 3.2 (2026-09-26)
 
 - Fix status bar and navigation bar colors (white on white) issue in light mode.

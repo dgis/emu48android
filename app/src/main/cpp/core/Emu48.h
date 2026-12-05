@@ -27,6 +27,7 @@
 
 #define BIN_FILTER		"Port Data File (*.BIN)\0*.BIN\0All Files (*.*)\0*.*\0"
 #define HP_FILTER		"HP Binary Object (*.HP;*.LIB)\0*.HP;*.LIB\0All Files (*.*)\0*.*\0"
+#define IMG_FILTER		"SD Card Image (*.IMG)\0*.IMG\0All Files (*.*)\0*.*\0"
 
 #define CF_HPOBJ		"CF_HPOBJ"			// clipboard format for DDE
 
@@ -247,6 +248,7 @@ extern TCHAR   szCurrentFilename[MAX_PATH];
 extern TCHAR   szBackupFilename[MAX_PATH];
 extern TCHAR   szBufferFilename[MAX_PATH];
 extern TCHAR   szPort2Filename[MAX_PATH];
+extern TCHAR   szSdFilename[MAX_PATH];
 extern BOOL    bDocumentAvail;
 extern BYTE    cCurrentRomType;
 extern UINT    nCurrentClass;
@@ -335,6 +337,13 @@ extern VOID        Write2(DWORD d, BYTE n);
 extern VOID        IOBit(DWORD d, BYTE b, BOOL s);
 extern VOID        ReadIO(BYTE *a, DWORD b, DWORD s, BOOL bUpdate);
 extern VOID        WriteIO(BYTE *a, DWORD b, DWORD s);
+
+// Sdcard.c
+extern BOOL SdCardOpen(VOID);
+extern VOID SdCardClose(VOID);
+extern BOOL SdCardCreate(LPCTSTR szFile, DWORD dwMb);
+extern UINT SdCardPath(DWORD dwSrc, DWORD *pdwUsed, BOOL bFlag, BOOL bCreate);
+extern VOID SdSelector(UINT nSelector);
 
 // Lowbat.c
 extern BOOL bLowBatDisable;
@@ -434,6 +443,9 @@ extern VOID CommReceive(VOID);
 // Cursor.c
 extern HCURSOR CreateHandCursor(VOID);
 
+// Exmsgbox.c
+extern int AppMessageBox(HWND hwndParent, LPCTSTR lpText, LPCTSTR lpCaption, UINT uType);
+
 #if defined _USRDLL							// DLL version
 // Emu48dll.c
 extern VOID (CALLBACK *pEmuDocumentNotify)(LPCTSTR lpszFilename);
@@ -445,10 +457,10 @@ extern BOOL DLLDestroyWnd(VOID);
 #endif
 
 // Message Boxes
-static __inline int InfoMessage(LPCTSTR szMessage)  {return MessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND);}
-static __inline int AbortMessage(LPCTSTR szMessage) {return MessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_OK|MB_ICONSTOP|MB_SETFOREGROUND);}
-static __inline int YesNoMessage(LPCTSTR szMessage) {return MessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_YESNO|MB_ICONEXCLAMATION|MB_SETFOREGROUND);}
-static __inline int YesNoCancelMessage(LPCTSTR szMessage,UINT uStyle) {return MessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_YESNOCANCEL|MB_ICONEXCLAMATION|MB_SETFOREGROUND|uStyle);}
+static __inline int InfoMessage(LPCTSTR szMessage)  {return AppMessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_OK|MB_ICONINFORMATION|MB_SETFOREGROUND);}
+static __inline int AbortMessage(LPCTSTR szMessage) {return AppMessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_OK|MB_ICONSTOP|MB_SETFOREGROUND);}
+static __inline int YesNoMessage(LPCTSTR szMessage) {return AppMessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_YESNO|MB_ICONEXCLAMATION|MB_SETFOREGROUND);}
+static __inline int YesNoCancelMessage(LPCTSTR szMessage,UINT uStyle) {return AppMessageBox(hWnd, szMessage, szTitle, MB_APPLMODAL|MB_YESNOCANCEL|MB_ICONEXCLAMATION|MB_SETFOREGROUND|uStyle);}
 
 // Missing Win32 API calls
 static __inline LPTSTR DuplicateString(LPCTSTR szString)

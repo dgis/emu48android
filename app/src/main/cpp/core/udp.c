@@ -12,22 +12,22 @@
 TCHAR szUdpServer[1024] = _T("localhost");
 WORD  wUdpPort = 5025;						// scpi-raw
 
-static SOCKADDR_IN sServer = { AF_INET, 0, { 255, 255, 255, 255 } };
+static SOCKADDR_IN sServer;					// initialized with zero
 
 VOID ResetUdp(VOID)
 {
-	sServer.sin_addr.s_addr = INADDR_NONE;	// invalidate saved UDP address
+	sServer.sin_family = AF_UNSPEC;			// invalidate saved UDP address
 	return;
 }
 
 BOOL SendByteUdp(BYTE byData)
 {
-	SOCKET  sClient;
+	SOCKET sClient;
 
 	BOOL bErr = TRUE;
 
-	// IP address not specified
-	if (sServer.sin_addr.s_addr == INADDR_NONE)
+	// family type incorrect, no valid IP address
+	if (sServer.sin_family != AF_INET)
 	{
 		LPSTR lpszIpAddr;
 
@@ -58,6 +58,8 @@ BOOL SendByteUdp(BYTE byData)
 
 			sServer.sin_addr.s_addr = ((PIN_ADDR) host->h_addr_list[0])->s_addr;
 		}
+
+		sServer.sin_family = AF_INET;		// server structure initialized
 	}
 
 	// create UDP socket

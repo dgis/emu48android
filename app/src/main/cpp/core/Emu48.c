@@ -13,7 +13,7 @@
 #include "kml.h"
 #include "debugger.h"
 
-#define VERSION   "1.67+"
+#define VERSION   "1.68+"
 
 #ifdef _DEBUG
 LPCTSTR szNoTitle = _T("Emu48 ")_T(VERSION)_T(" Debug");
@@ -514,6 +514,28 @@ static INT_PTR CALLBACK SettingsMemoryProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 			EnableWindow(GetDlgItem(hDlg,IDC_PORT2),FALSE);
 			EnableWindow(GetDlgItem(hDlg,IDC_PORT2LOAD),FALSE);
 		}
+		// HP49G+/HP50G: the SD card; the page is the same for every model
+		if (cCurrentRomType=='Q' && bDocumentAvail)
+		{
+			UINT i;
+
+			for (i = 16; i <= 2048; i <<= 1)
+			{
+				TCHAR szSize[16];
+
+				wsprintf(szSize,_T("%u MB"),i);
+				SendDlgItemMessage(hDlg,IDC_PORT3SIZE,CB_ADDSTRING,0,(LPARAM) szSize);
+			}
+			SendDlgItemMessage(hDlg,IDC_PORT3SIZE,CB_SETCURSEL,0,0);
+			SetDlgItemText(hDlg,IDC_PORT3,szSdFilename);
+		}
+		else
+		{
+			EnableWindow(GetDlgItem(hDlg,IDC_PORT3),FALSE);
+			EnableWindow(GetDlgItem(hDlg,IDC_PORT3LOAD),FALSE);
+			EnableWindow(GetDlgItem(hDlg,IDC_PORT3SIZE),FALSE);
+			EnableWindow(GetDlgItem(hDlg,IDC_PORT3CREATE),FALSE);
+		}
 		return TRUE;
 	case WM_COMMAND:
 		switch (LOWORD(wParam))
@@ -539,13 +561,56 @@ static INT_PTR CALLBACK SettingsMemoryProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 				CheckDlgButton(hDlg,IDC_PORT2WR,IsFileWriteable(szBufferFilename));
 			}
 			return TRUE;
+		case IDC_PORT3LOAD:			// an existing image, to open
+			if (GetLoadObjectFilename(_T(IMG_FILTER),_T("IMG")))
+			{
+				TCHAR szFilename[MAX_PATH];
+
+				// the image is named in the document: keep the whole path
+				SetDlgItemText(hDlg,IDC_PORT3,
+					GetFullPathName(szBufferFilename,ARRAYSIZEOF(szFilename),szFilename,NULL)
+						? szFilename : szBufferFilename);
+			}
+			return TRUE;
+		case IDC_PORT3CREATE:		// a new image of the chosen size, under the name Save As gives
+		{
+			LRESULT nSize = SendDlgItemMessage(hDlg,IDC_PORT3SIZE,CB_GETCURSEL,0,0);
+
+			if (GetSaveObjectFilename(_T(IMG_FILTER),_T("IMG")))
+			{
+				TCHAR szFilename[MAX_PATH];
+				UINT nOldState = SwitchToState(SM_INVALID);
+				BOOL bCard;
+
+				// the image is named in the document: keep the whole path
+				if (!GetFullPathName(szBufferFilename,ARRAYSIZEOF(szFilename),szFilename,NULL))
+					lstrcpyn(szFilename,szBufferFilename,ARRAYSIZEOF(szFilename));
+				// a file of that name is replaced, as Save As asked
+				if (GetFileAttributes(szFilename) != INVALID_FILE_ATTRIBUTES)
+					DeleteFile(szFilename);
+				bCard = SdCardCreate(szFilename,16 << ((nSize > 0) ? nSize : 0));
+				// the calculator goes on with the card of the document
+				if (szSdFilename[0] != 0 && !SdCardOpen())
+				{
+					szSdFilename[0] = 0;
+					AbortMessage(_T("This file is not an SD card image of 16 MB to 2 GB."));
+				}
+				SwitchToState(nOldState);
+				if (bCard)
+					SetDlgItemText(hDlg,IDC_PORT3,szFilename);	// the new image is the one to open
+				else
+					AbortMessage(_T("The SD card image could not be created."));
+			}
+			return TRUE;
+		}
 		}
 		break;
 	case WM_NOTIFY:
 		switch (((LPNMHDR) lParam)->code)
 		{
 		case PSN_KILLACTIVE:
-			if (Chipset.Port1Size && (cCurrentRomType!='X' || cCurrentRomType!='2' || cCurrentRomType!='Q'))   // CdB for HP: add apples
+			// Only the HP48SX/GX use the removable Port 1 controls.
+			if (Chipset.Port1Size && (cCurrentRomType=='S' || cCurrentRomType=='G' || cCurrentRomType==0))
 			{
 				UINT nOldState = SwitchToState(SM_SLEEP);
 				// save old card status
@@ -649,6 +714,54 @@ static INT_PTR CALLBACK SettingsMemoryProc(HWND hDlg, UINT uMsg, WPARAM wParam, 
 					Chipset.wPort2Crc = wPort2Crc;
 				}
 				SwitchToState(nOldState);
+			}
+			// HP49G+/HP50G: the SD card
+			if (cCurrentRomType=='Q' && bDocumentAvail)
+			{
+				TCHAR szFilename[MAX_PATH];
+				BOOL bCard = TRUE;
+
+				GetDlgItemText(hDlg,IDC_PORT3,szFilename,ARRAYSIZEOF(szFilename));
+				if (szFilename[0] != 0)	// a relative name is taken from the current directory, as Windows does
+				{
+					TCHAR szFullPath[MAX_PATH];
+
+					if (GetFullPathName(szFilename,ARRAYSIZEOF(szFullPath),szFullPath,NULL))
+						lstrcpyn(szFilename,szFullPath,ARRAYSIZEOF(szFilename));
+				}
+
+				if (lstrcmpi(szFilename,szSdFilename) != 0)	// the card changed
+				{
+					UINT nOldState = SwitchToState(SM_INVALID);
+
+					SdCardClose();			// release the old card
+					lstrcpyn(szSdFilename,szFilename,ARRAYSIZEOF(szSdFilename));
+					if (szSdFilename[0] != 0)
+					{
+						// the image is one that exists: picked, or made with Create
+						if (GetFileAttributes(szSdFilename) == INVALID_FILE_ATTRIBUTES)
+						{
+							bCard = FALSE;
+							AbortMessage(_T("There is no SD card image at this path."));
+						}
+						else
+						{
+							bCard = SdCardOpen();
+							if (!bCard) AbortMessage(_T("This file is not an SD card image of 16 MB to 2 GB."));
+						}
+					}
+					if (!bCard) szSdFilename[0] = 0;
+
+					// card changed and card detection enabled
+					if (   (Chipset.IORam[CARDCTL] & ECDT) != 0 && (Chipset.IORam[TIMER2_CTRL] & RUN) != 0)
+					{
+						Chipset.HST |= MP;		// set Module Pulled
+						IOBit(SRQ2,NINT,FALSE);	// set NINT to low
+						Chipset.SoftInt = TRUE;	// set interrupt
+						bInterrupt = TRUE;
+					}
+					SwitchToState(nOldState);
+				}
 			}
 			return TRUE;
 		}

@@ -182,6 +182,10 @@
 #define IDC_TRACE_REGISTER              1145
 #define IDC_TRACE_MMU                   1146
 #define IDC_TRACE_OPCODE                1147
+#define IDC_PORT3                       1152
+#define IDC_PORT3LOAD                   1153
+#define IDC_PORT3SIZE                   1154
+#define IDC_PORT3CREATE                  1155
 #define ID_FILE_NEW                     40001
 #define ID_FILE_OPEN                    40002
 #define ID_FILE_SAVE                    40003
@@ -262,7 +266,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        131
 #define _APS_NEXT_COMMAND_VALUE         40074
-#define _APS_NEXT_CONTROL_VALUE         1148
+#define _APS_NEXT_CONTROL_VALUE         1155
 #define _APS_NEXT_SYMED_VALUE           109
 #endif
 #endif

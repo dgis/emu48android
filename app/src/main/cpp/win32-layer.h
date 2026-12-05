@@ -15,6 +15,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <pthread.h>
 #include <semaphore.h>
 #include <wchar.h>
@@ -25,6 +26,10 @@
 #include <android/bitmap.h>
 #include <android/asset_manager.h>
 #include <android/log.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 #define LOG_TAG "NDK_NativeEmuXX"
 #define LOGD(...) ((void)__android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__))
 #define LOGE(...) ((void)__android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__))
@@ -67,6 +72,7 @@
 #endif
 
 #define _MSC_VER 1914
+#define _NATIVE_WCHAR_T_DEFINED 1
 #define __unaligned
 #define GetWindowLongPtr	GetWindowLong
 
@@ -79,10 +85,6 @@
 #define NEAR
 
 #define __forceinline __attribute__((always_inline))
-
-
-#undef abs
-extern int abs(int i);
 
 
 typedef int BOOL;
@@ -163,7 +165,7 @@ typedef struct _RECT {
 	short bottom;
 } RECT;
 typedef RECT *LPRECT;
-typedef BYTE *LPCVOID;
+typedef const void *LPCVOID;
 typedef struct _RGBQUAD {
 	BYTE rgbRed;
 	BYTE rgbGreen;
@@ -171,19 +173,28 @@ typedef struct _RGBQUAD {
 	BYTE rgbReserved;
 } RGBQUAD;
 
-#define LowPart d.LwPart
 typedef union _LARGE_INTEGER {
 	uint64_t QuadPart;
 	struct {
-#ifdef __LITTLE_ENDIAN__
-		uint32_t LwPart;
-		uint32_t HiPart;
-#else
-		uint32_t HiPart;
-        uint32_t LwPart;
-#endif
-	}d;
+		uint32_t LowPart;
+		int32_t HighPart;
+	} d;
 } LARGE_INTEGER, *PLARGE_INTEGER;
+
+typedef union _ULARGE_INTEGER {
+	uint64_t QuadPart;
+	struct {
+		uint32_t LowPart;
+		uint32_t HighPart;
+	} d;
+} ULARGE_INTEGER, *PULARGE_INTEGER;
+
+#ifndef LowPart
+#define LowPart d.LowPart
+#endif
+#ifndef HighPart
+#define HighPart d.HighPart
+#endif
 
 typedef char *LPTSTR;
 typedef char *LPSTR;
@@ -201,31 +212,10 @@ typedef unsigned char _TUCHAR;
 typedef pthread_mutex_t CRITICAL_SECTION;
 typedef void WNDCLASS;
 
-struct FILETIME {
-	DWORD dwLowDateTime;
-	DWORD dwHighDateTime;
-};
-
-struct SYSTEMTIME
-{
-	DWORD wYear;
-	DWORD wMonth;
-	DWORD wDay;
-	DWORD wHour;
-	DWORD wMinute;
-	DWORD wSecond;
-	DWORD wMilliseconds;
-};
 #define CALLBACK
 typedef int HDDEDATA; //ignored in this port
 typedef int HCONV;//ignored in this port
 typedef int HSZ;//ignored in this port
-
-struct TIMECAPS
-{
-	UINT wPeriodMin;
-	UINT wPeriodMax;
-};
 
 typedef struct _SYSTEM_POWER_STATUS
 {
@@ -247,20 +237,25 @@ enum
 	GENERIC_WRITE  = 2,
 	FILE_SHARE_READ  = 1,
 	FILE_SHARE_WRITE = 2,
-	OPEN_EXISTING = 121,
+	FILE_SHARE_DELETE = 4,
+	CREATE_NEW = 1,
+	CREATE_ALWAYS = 2,
+	OPEN_EXISTING = 3,
+	OPEN_ALWAYS = 4,
+	TRUNCATE_EXISTING = 5,
 	FILE_ATTRIBUTE_NORMAL = 1,
 	FILE_FLAG_OVERLAPPED  = 2,
 	FILE_FLAG_SEQUENTIAL_SCAN = 4,
 	PAGE_READONLY,
-	CREATE_ALWAYS,
 	PAGE_READWRITE,
 	PAGE_WRITECOPY,
 	FILE_MAP_COPY,
 
 	//errors
-	INVALID_HANDLE_VALUE = -1,
 	ERROR_ALREADY_EXISTS = 1
 };
+
+#define INVALID_HANDLE_VALUE ((HANDLE)(LONG_PTR)-1)
 
 #define FILE_MAP_WRITE            0x0002
 #define FILE_MAP_READ             0x0004
@@ -315,6 +310,7 @@ enum FilePointerType {
 #define NO_ERROR 0L                 // dderror
 #define ERROR_IO_PENDING 997L		// dderror
 extern DWORD GetLastError(VOID);
+extern VOID SetLastError(DWORD dwErrCode);
 
 // Supposedly specifies that Windows use default window coords
 enum { CW_USEDEFAULT };
@@ -644,6 +640,7 @@ extern HANDLE CreateFileMapping(HANDLE hFile, LPSECURITY_ATTRIBUTES lpFileMappin
 extern LPVOID MapViewOfFile(HANDLE hFileMappingObject,DWORD dwDesiredAccess, DWORD dwFileOffsetHigh,DWORD dwFileOffsetLow, SIZE_T dwNumberOfBytesToMap);
 extern BOOL UnmapViewOfFile(LPCVOID lpBaseAddress);
 extern BOOL SetEndOfFile(HANDLE hFile);
+extern BOOL DeleteFile(LPCTSTR lpFileName);
 
 // This is not a Win32 function
 extern BOOL SaveMapViewToFile(LPCVOID lpBaseAddress);
@@ -1115,6 +1112,10 @@ typedef struct _FILETIME {
     DWORD dwLowDateTime;
     DWORD dwHighDateTime;
 } FILETIME, *PFILETIME, *LPFILETIME;
+
+extern BOOL GetFileTime(HANDLE hFile, LPFILETIME lpCreationTime, LPFILETIME lpLastAccessTime, LPFILETIME lpLastWriteTime);
+extern BOOL FlushFileBuffers(HANDLE hFile);
+extern LONG CompareFileTime(CONST FILETIME *lpFileTime1, CONST FILETIME *lpFileTime2);
 typedef struct _WIN32_FIND_DATAA {
     DWORD dwFileAttributes;
     FILETIME ftCreationTime;
@@ -1448,3 +1449,7 @@ UINT DdeInitialize(LPDWORD pidInst, PFNCALLBACK pfnCallback, DWORD afCmd, DWORD 
 UINT RegisterClipboardFormat(LPCSTR lpszFormat);
 HSZ DdeCreateStringHandle(DWORD idInst, LPCSTR psz, int iCodePage);
 HDDEDATA DdeNameService(DWORD idInst, HSZ hsz1, HSZ hsz2, UINT afCmd);
+
+#ifdef __cplusplus
+}
+#endif

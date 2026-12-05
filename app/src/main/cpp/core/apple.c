@@ -137,11 +137,17 @@ VOID o80B00(VOID)
 // FALSE +5
 VOID o80B30(VOID)
 {
-	Ndec(w.D, 5, 0);			// D=D-1 A
-	if (w.carry) w.pc = 0x03A9B; // memerr?
-	w.d1 -= 5;					// D1=D1- 5 (don't care about carry here)
-	Nwrite(w.A, w.d1, 5);		// DAT1=A A
-	o80B00();					// LOOP
+	DWORD dwD = Npack(w.D,8);				// D counts in its low 32 bits
+
+	Nunpack(w.D,dwD - 1,8);					// D=D-1 A
+	if ((dwD & 0xFFFFF) == 0)				// no temporary left: the Saturnator leaves with its error address
+	{
+		w.pc = 0x03A9B;
+		return;
+	}
+	w.d1 = (w.d1 - 5) & 0xFFFFF;			// D1=D1- 5
+	Nwrite(w.A,w.d1,5);					// DAT1=A A
+	o80B00();							// LOOP
 	return;
 }
 
@@ -150,9 +156,8 @@ VOID o80B40(VOID)
 {
 	w.P = 0;								// P= 0
 	PCHANGED;
-	Nunpack(w.C,0x03AC0,5);					// LC(5) =FALSE
-	memcpy(w.A, w.C, 5);					// A=C A
-	o80B30();								// PC=(A) (call FALSE)
+	Nunpack(w.A,0x03AC0,5);					// A[A] = FALSE; the Saturnator leaves C alone
+	o80B30();								// FALSE
 	return;
 }
 
@@ -188,20 +193,71 @@ VOID o80B50(CHIPSET* w)
 // MOVEDOWN
 VOID o80B60(VOID)
 {
-	BYTE  byData[16];
-	DWORD dwC,s;
+	BYTE  byData[16],byKeep[8];
+	DWORD dwC = Npack(w.C,5);				// no. of nibbles to move
+	DWORD dwFrom = w.d0,dwTo = w.d1,dwWord,dwRest,s;
+	UINT  i;
 
-	for (dwC = Npack(w.C,5); dwC > 0; dwC -= s)
+	// The Saturnator copies in words of eight nibbles from the front, each read
+	// just before it is written, while the two areas begin at the same offset in
+	// a word: a tail they share then repeats by the word.
+	if (dwC >= 8 && ((dwFrom ^ dwTo) & 7) == 0)
 	{
-		s = ARRAYSIZEOF(byData);			// max size for data
-		if (dwC < s) s = dwC;
-
-		Npeek(byData,w.d0,s);				// read source without CRC update
-		Nwrite(byData,w.d1,s);				// write destination
-
-		w.d0 = (w.d0 + s) & 0xFFFFF;
-		w.d1 = (w.d1 + s) & 0xFFFFF;
+		dwWord = dwFrom & 0xFFFFF8;
+		dwRest = dwC - 8 + (dwFrom & 7);	// what follows the first word
+		Npeek(byData,dwWord,8);				// read source without CRC update
+		Npeek(byKeep,dwTo & 0xFFFFF8,8);
+		for (i = dwFrom & 7; i < 8; ++i)
+			byKeep[i] = byData[i];
+		Nwrite(byKeep,dwTo & 0xFFFFF8,8);
+		for (i = 1; i <= dwRest / 8; ++i)
+		{
+			Npeek(byData,(dwWord + 8 * i) & 0xFFFFF,8);
+			Nwrite(byData,((dwTo & 0xFFFFF8) + 8 * i) & 0xFFFFF,8);
+		}
+		if (dwRest % 8)
+		{
+			dwFrom = (dwWord + 8 * i) & 0xFFFFF;
+			dwTo = ((dwTo & 0xFFFFF8) + 8 * i) & 0xFFFFF;
+			Npeek(byData,dwFrom,8);
+			Npeek(byKeep,dwTo,8);
+			for (i = 0; i < dwRest % 8; ++i)
+				byKeep[i] = byData[i];
+			Nwrite(byKeep,dwTo,8);
+		}
 	}
+	else
+	{
+		// The Saturnator reads each source word before a write can reach it,
+		// so the block arrives whole.  It leaves the first word alone when only
+		// the destination starts on a word: the block is moved whole here.
+		if (((dwTo - dwFrom) & 0xFFFFF) < dwC)	// the destination lies inside the tail of the source
+		{
+			for (; dwC > 0; dwC -= s)
+			{
+				s = ARRAYSIZEOF(byData);		// max size for data
+				if (dwC < s) s = dwC;
+
+				Npeek(byData,(dwFrom + dwC - s) & 0xFFFFF,s);	// read source without CRC update
+				Nwrite(byData,(dwTo + dwC - s) & 0xFFFFF,s);	// write destination
+			}
+		}
+		else
+		{
+			for (; dwC > 0; dwC -= s)
+			{
+				s = ARRAYSIZEOF(byData);
+				if (dwC < s) s = dwC;
+
+				Npeek(byData,dwFrom,s);		// read source without CRC update
+				Nwrite(byData,dwTo,s);		// write destination
+				dwFrom = (dwFrom + s) & 0xFFFFF;
+				dwTo = (dwTo + s) & 0xFFFFF;
+			}
+		}
+	}
+	w.d0 = (w.d0 + Npack(w.C,5)) & 0xFFFFF;
+	w.d1 = (w.d1 + Npack(w.C,5)) & 0xFFFFF;
 
 	w.P = 0;
 	PCHANGED;
@@ -209,7 +265,9 @@ VOID o80B60(VOID)
 	return;
 }
 
-// MOVEUP
+// MOVEUP: blocks of 16 nibbles from the end, each read before it is written.
+// The Saturnator leaves a tail of 4 or 6 to 8 nibbles out and cuts one of 9 to
+// 15 down to 8; the whole tail is copied here.
 VOID o80B70(VOID)
 {
 	BYTE  byData[16];
@@ -289,6 +347,34 @@ VOID o80B90(CHIPSET* w)						// ROM Check Beep patch
 	return;
 }
 
+// AUTOTEST: the hardware tests of the ARM-based calculators.  The Saturnator
+// hands C to its system call 0x87: -1 for the Tests menu of ON+F4, 0 for the
+// test loop of ON+F5 and -2 for the one of ON+F6, otherwise the number of a
+// test of the menu.  The ARM side runs them; the emulator has none.  Left
+// alone, the Saturn code after the call shows the Tests menu and takes no
+// order, or runs the loops and prints OK for what never ran, and no key ends
+// them.  So the calculator restarts as the menu's Reboot does, GOVLNG 00000
+// at 0088C: the reset entry, the CPU and the bank switcher as a reset leaves
+// them, the calculator on.  No result is shown, as none was had.
+static VOID o80BAutoTest(VOID)
+{
+	if (cCurrentRomType!='Q' && cCurrentRomType!='2') return;	// the HP49G+/HP50G and the HP48GII, which run this ROM
+	Chipset.pc = 0;						// the reset entry
+	Chipset.rstkp = 0;
+	ZeroMemory(Chipset.rstk,sizeof(Chipset.rstk));
+	Chipset.HST = 0;
+	Chipset.SoftInt = FALSE;
+	Chipset.inte = TRUE;					// enable interrupts
+	Chipset.intk = TRUE;					// INTON
+	Chipset.intd = FALSE;					// no keyboard interrupts pending
+	Chipset.crc = 0;
+	Chipset.Bank_FF = 0;					// state of bank switcher FF
+	Chipset.FlashRomState = 0;				// WSM state of flash memory
+	Reset();							// reset MMU
+	RomSwitch(Chipset.Bank_FF);				// force new memory mapping
+	return;
+}
+
 // setup basic memory configuration
 VOID o80B04(VOID)
 {
@@ -307,23 +393,22 @@ VOID o80B04(VOID)
 	return;
 }
 
-// erase flash bank
+// erase flash bank, then set the memory configuration up again (selector 41)
 VOID o80B14(VOID)
 {
-	DWORD dwStart,dwStop;
-
+	// The Saturnator erases 14 banks of 128 KB and leaves the first 64 KB of
+	// bank 0, where its own block and the boot loader sit.
 	BYTE byBank = w.C[15];					// C[S] = bank to erase
 
-_ASSERT(FALSE);								// not tested so far
-	// ROM is logically organized in 16 banks with 128KB
-	dwStart = byBank * _KB(128);			// start address
-	dwStop = dwStart + _KB(128);			// last address
-	if (byBank == 0) dwStart += _KB(64);	// skip boot loader
-
-	// clear bank
-	EraseBlock(dwStart,dwStop-dwStart);
-
 	w.carry = FALSE;						// no error
+	if (byBank < 14)
+	{
+		DWORD dwStop = (byBank + 1UL) * _KB(256);// in nibbles: the end of the bank
+		DWORD dwStart = dwStop - _KB(256);	// start address
+		if (byBank == 0) dwStart += _KB(128);// skip the boot loader
+		if (dwStop <= dwRomSize) EraseBlock(dwStart,dwStop-dwStart);
+	}
+	o80B04();
 	return;
 }
 
@@ -384,6 +469,20 @@ VOID o80BExt(LPBYTE I) // Saturnator extentions
 	switch (I[3]+(I[4]<<4))
 	{
 	case 0x00: o80B00(); break; // RPL2 (preserve Carry)
+	case 0x01: // the five low nibbles of A take D0, D0 points into the flag table at C, C[5]=C[2], P=5
+		Nunpack(w.A,w.d0,5);
+		w.d0 = 0x80E00 | (Npack(w.C,5) & 0xFF);
+		w.C[5] = w.C[2];
+		w.P = 5;
+		PCHANGED;
+		break;
+	case 0x02: // carry = a bit of the flag table at 0x80E00: RAM[0x80E00+(C&FF)] & (C>>8)
+		{
+			BYTE n;
+			Nread(&n,0x80E00 | (Npack(w.C,5) & 0xFF),1);
+			w.carry = (n & ((Npack(w.C,5) >> 8) & 0xF)) != 0;
+		}
+		break;
 	case 0x03: o80B30(); break; // FALSE
 	case 0x04: o80B40(); break; // DOFALSE
 	case 0x05: o80B50(&w); PCHANGED; break; // BEEP2 implemented using Emu48's beep
@@ -424,7 +523,7 @@ VOID o80BExt(LPBYTE I) // Saturnator extentions
 	case 0x11: w.pc+=2; break; // do not do gettime, just skip the RTN after it to fall in the normal gettime function (only valid in untouched ROM)
 	case 0x12: break; // do not do settime, fall in the normal settime function (only valid in untouched ROM)
 	case 0x13: break; // RESETOS not implemented
-	case 0x14: break; // AUTOTEST not implemented
+	case 0x14: o80BAutoTest(); break; // AUTOTEST: no ARM side, the calculator restarts
 	case 0x15: break; // NATIVE? not implemented
 	case 0x17: break; // SERIAL not implemented
 	case 0x28: w.HST |= I[5]; w.pc+=1; break; // HST=1.x
@@ -441,17 +540,20 @@ VOID o80BExt(LPBYTE I) // Saturnator extentions
 	case 0x35: Nunpack(w.C,w.d0offset,5); break;			// native_get_line_disp0
 	case 0x38: w.HST |= I[5]; w.pc+=3; break; // ?HST=1.x not implemented
 	case 0x40: o80B04(); break; // setup basic memory configuration
-//	case 0x41: o80B14(); break; // erase flash bank
-	case 0x42: o80B24(); break; // write bytes into flash
+	case 0x41: o80B14(); break; // erase flash bank, then the memory configuration
+	case 0x42: o80B24(); o80B04(); break; // write bytes into flash, then the memory configuration
 //	case 0x43: ???				// format flash bank
 	case 0x50: break; // REMON not implemented
 	case 0x51: break; // REMOFF not implemented
 	case 0x56: o80B65(); break; // OUTBYT
 	case 0x57: w.D[0]= w.D[1]= 0; break;
-	case 0x60: break; // ACCESSSD not implemented
-	case 0x61: break; // PORTTAG? not implemented
-	case 0x64: w.carry = FALSE; break; // no SD card inserted
-	case 0x66: w.carry = FALSE; break; // simulate format fail card inserted
+	case 0x60: // ACCESSSD
+	case 0x61: // PORTTAG
+	case 0x62: // the path of a name on the card
+	case 0x63: // the listing of a directory
+	case 0x64: // a card is in
+	case 0x65: // the card is protected
+	case 0x66: SdSelector(I[3]+((UINT) I[4]<<4)); break; // FORMAT
 	case 0x7F: w.carry = TRUE; w.pc+=1; break; // SETFLDn not implemented, set carry for failed
 	case 0x80: { QWORD b = o80BReg264(I); o80BRegWrite(b, I);                             w.pc+=2; break; } // r=s
 	case 0x81: { QWORD a = o80BReg164(I); QWORD b = o80BReg264(I); o80BRegWrite(a+b, I);  w.pc+=2; break; } // r=r+s

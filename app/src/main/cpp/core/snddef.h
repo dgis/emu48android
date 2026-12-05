@@ -9,7 +9,7 @@
 
 #include <initguid.h>
 
-#if _MSC_VER >= 1600 // valid for VS2010 and later
+#if !defined(_MSC_VER) || _MSC_VER >= 1600 // valid for VS2010 and later
 
 #include <DSound.h>
 #include <Dsconf.h>

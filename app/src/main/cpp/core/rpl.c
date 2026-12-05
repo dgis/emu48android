@@ -103,8 +103,9 @@ static BOOL Metakernel(VOID)
 static DWORD RPL_GarbageCol(VOID)			// RPL variables must be in system RAM
 {
 	CHIPSET OrgChipset;
-	DWORD   dwAVMEM;
-	
+	DWORD   dwAVMEM = 0;					// no RAM available
+	DWORD   dwOpcodes = 0;					// init opcode counter
+
 	// only for HP48SX, HP48GX, HP49G, HP48gII and HP49g+
 	_ASSERT(   cCurrentRomType == 'S' || cCurrentRomType == 'G' || cCurrentRomType == 'X'
 			|| cCurrentRomType == '2' || cCurrentRomType == 'Q');
@@ -117,12 +118,17 @@ static DWORD RPL_GarbageCol(VOID)			// RPL variables must be in system RAM
 	Chipset.pc = GARBAGECOL;				// =GARBAGECOL entry
 	rstkpush(0xFFFFF);						// return address for stopping
 
-	while (Chipset.pc != 0xFFFFF)			// wait for stop address
+	// wait for stop address
+	while (dwOpcodes < 100000000U && Chipset.pc != 0xFFFFF)
 	{
 		EvalOpcode(FASTPTR(Chipset.pc));	// execute opcode
+		++dwOpcodes;						// incr. opcode counter
 	}
 
-	dwAVMEM = Npack(Chipset.C,5);			// available AVMEM
+	if (Chipset.pc == 0xFFFFF)				// finished garbage collection
+	{
+		dwAVMEM = Npack(Chipset.C,5);		// available AVMEM
+	}
 	Chipset = OrgChipset;					// restore original chipset
 	return dwAVMEM;
 }
@@ -179,8 +185,9 @@ DWORD RPL_SkipOb(DWORD d)
 	case DOIDNT: // Global Name
 	case DOLAM:  // Local Name
 	case DOTAG:  // Tagged
-		Npeek(X,d+5,2); n = 7 + Npack(X,2)*2;
-		return RPL_SkipOb(d+n);
+		Npeek(X,d+5,2);
+		l = d + 7 + Npack(X,2)*2;
+		return (n == DOTAG) ? RPL_SkipOb(l) : l;
 	case DORRP: // Directory
 		d+=8;
 		n = Read5(d);
@@ -212,7 +219,7 @@ DWORD RPL_SkipOb(DWORD d)
 	case DOBAK:     // Backup
 	case DOEXT0:    // Library Data
 	case DOEXT1:    // Reserved 1
-		if (n == DOEXT1 && cCurrentRomType != 'S')
+		if (n == DOEXT1 && cCurrentRomType!='S')
 		{
 			// on HP48G series and later interpreted as DOACPTR
 			l = 15; break; // ACcess PoinTeR
@@ -292,10 +299,13 @@ DWORD RPL_ObjectSize(BYTE *o,DWORD s)
 	case DOTAG:  // Tagged
 		if (s < 5 + 2) return BAD_OB;
 		l = 7 + Npack(o+5,2) * 2;			// prolog + name length
-		if (l > s) return BAD_OB;			// prevent negative size argument
-		n = RPL_ObjectSize(o+l,s-l);		// get new object
-		if (n == BAD_OB) return BAD_OB;		// buffer overflow
-		l += n;
+		if (n == DOTAG)
+		{
+			if (l > s) return BAD_OB;		// prevent negative size argument
+			n = RPL_ObjectSize(o+l,s-l);	// get new object
+			if (n == BAD_OB) return BAD_OB;	// buffer overflow
+			l += n;
+		}
 		break;
 	case DORRP: // Directory
 		if (s < 8 + 5) return BAD_OB;
@@ -391,17 +401,20 @@ DWORD RPL_CreateTemp(DWORD l,BOOL bGarbageCol)
 		b = Read5(RSKTOP);					// reload tail address of rtn stack
 		c = Read5(DSKTOP);					// reload top of data stack
 	}
-	if ((b+l)>c) return 0;					// check if now there's enough memory to move DSKTOP
 	a = Read5(TEMPTOP);						// tail address of top object
+	if (a >= b || (b+l)>c) return 0;		// check if now there's enough memory to move DSKTOP
 	Write5(TEMPTOP, a+l);					// adjust new end of top object
 	Write5(RSKTOP,  b+l);					// adjust new end of rtn stack
 	Write5(AVMEM, (c-b-l)/5);				// calculate free memory (*5 nibbles)
-	p = (LPBYTE) malloc(b-a);				// move down rtn stack
-	Npeek(p,a,b-a);
-	Nwrite(p,a+l,b-a);
-	free(p);
-	Write5(a+l-5,l);						// set object length field
-	return (a+1);							// return base address of new object
+	if ((p = (LPBYTE)malloc(b-a)))			// move down rtn stack
+	{
+		Npeek(p,a,b-a);
+		Nwrite(p,a+l,b-a);
+		free(p);
+		Write5(a+l-5,l);					// set object length field
+		return (a+1);						// return base address of new object
+	}
+	return 0;								// error
 }
 
 UINT RPL_Depth(VOID)
