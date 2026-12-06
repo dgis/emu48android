@@ -53,6 +53,7 @@ public class NativeLib {
     public static native boolean getPort1Plugged();
     public static native boolean getPort1Writable();
     public static native String getSdFilename();
+    public static native boolean createSdCardImage(String filename, int sizeMB);
     public static native boolean getSoundEnabled();
     public static native int getGlobalColor();
     public static native int getMacroState();

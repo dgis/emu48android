@@ -657,6 +657,30 @@ JNIEXPORT jstring JNICALL Java_org_emulator_calculator_NativeLib_getSdFilename(J
     return result;
 }
 
+// a new SD card image of sizeMB megabytes (16 to 2048, whole megabytes), formatted with FAT16.
+// The file of the URL must already exist and take writing: with ACTION_CREATE_DOCUMENT, the system
+// creates the document before it gives the URL back, so SdCardCreate() only has to fill it.
+// Note that SdCardCreate() deletes the file when the format fails, with unlink() which cannot
+// remove a "content://" document: an empty file is left behind in that case.
+JNIEXPORT jboolean JNICALL Java_org_emulator_calculator_NativeLib_createSdCardImage(JNIEnv *env, jobject thisz, jstring filename, jint sizeMB) {
+    const char *filenameUTF8 = (*env)->GetStringUTFChars(env, filename, NULL);
+    BOOL bCard = FALSE;
+
+    if (sizeMB >= 16 && sizeMB <= 2048 && (sizeMB & 0xF) == 0) {
+        UINT nOldState = SwitchToState(SM_INVALID);
+
+        bCard = SdCardCreate(filenameUTF8, (DWORD) sizeMB);
+        // the calculator goes on with the card of the document
+        if (szSdFilename[0] != 0 && !SdCardOpen())
+            szSdFilename[0] = '\0';
+
+        SwitchToState(nOldState);
+    }
+
+    (*env)->ReleaseStringUTFChars(env, filename, filenameUTF8);
+    return bCard ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL Java_org_emulator_calculator_NativeLib_getSoundEnabled(JNIEnv *env, jobject thisz) {
     return (jboolean) soundAvailable;
 }

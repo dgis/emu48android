@@ -215,6 +215,9 @@
 	<string name="settings_sdcard_title">SD Card Image (Port 3)</string>
 	<string name="settings_sdcard_none">None</string>
 	<string name="settings_sdcard_choose_title">Choose an SD card image…</string>
+	<string name="settings_sdcard_create_summary">Create a new image:</string>
+	<string name="settings_sdcard_create_title">Create</string>
+	<string name="settings_sdcard_create_failed">The SD card image could not be created.</string>
 
     <string name="settings_category_printer_title">Printer Simulator</string>
     <string name="settings_printer_model_title">Printer Model</string>

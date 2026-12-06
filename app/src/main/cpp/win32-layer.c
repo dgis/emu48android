@@ -266,6 +266,11 @@ HANDLE CreateFile(LPCTSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
 
 			if (CREATE_ALWAYS == dwCreationDisposition)
 				flags |= O_CREAT;
+			else if (CREATE_NEW == dwCreationDisposition)
+				// The SD card image of the HP49G+/HP50G is created with CREATE_NEW (SdCardCreate()).
+				// With an URL "content://", the document is already made by the system when the user
+				// chooses its name, so the flags are not used and the file is simply opened to write.
+				flags |= O_CREAT | O_EXCL;
 		}
 
 		if (foundDocumentScheme) {
@@ -398,11 +403,18 @@ SetFilePointer(HANDLE hFile, LONG lDistanceToMove, PLONG lpDistanceToMoveHigh, D
 		moveMode = SEEK_CUR;
 	else if (dwMoveMethod == FILE_END)
 		moveMode = SEEK_END;
+	// Without lpDistanceToMoveHigh, keep the 32 bits distance as it is.
+	// With it, build the whole 64 bits distance: the SD card image of the HP49G+/HP50G is
+	// created up to 2 GB, so it takes more than the 32 bits of lDistanceToMove.
+	off_t offset = lDistanceToMove;
+	if (lpDistanceToMoveHigh)
+		offset = (off_t) (unsigned int) lDistanceToMove | ((off_t) *lpDistanceToMoveHigh << 32);
+
 	int seekResult = -1;
 	if (hFile->handleType == HANDLE_TYPE_FILE) {
-		seekResult = (int) lseek(hFile->fileDescriptor, lDistanceToMove, moveMode);
+		seekResult = (int) lseek(hFile->fileDescriptor, offset, moveMode);
 	} else if (hFile->handleType == HANDLE_TYPE_FILE_ASSET) {
-		seekResult = (int) AAsset_seek64(hFile->fileAsset, lDistanceToMove, moveMode);
+		seekResult = (int) AAsset_seek64(hFile->fileAsset, offset, moveMode);
 	}
 	return seekResult < 0 ? INVALID_SET_FILE_POINTER : seekResult;
 }

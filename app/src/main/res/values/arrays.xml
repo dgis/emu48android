@@ -68,4 +68,26 @@
         <!--<item>2</item>-->
     </string-array>
 
+    <!-- The sizes of the SD card image of the HP49G+/HP50G, as the Windows "Memory cards" page offers them -->
+    <string-array name="settings_sdcard_size_item">
+        <item>16 MB</item>
+        <item>32 MB</item>
+        <item>64 MB</item>
+        <item>128 MB</item>
+        <item>256 MB</item>
+        <item>512 MB</item>
+        <item>1024 MB</item>
+        <item>2048 MB</item>
+    </string-array>
+    <string-array name="settings_sdcard_size_value">
+        <item>16</item>
+        <item>32</item>
+        <item>64</item>
+        <item>128</item>
+        <item>256</item>
+        <item>512</item>
+        <item>1024</item>
+        <item>2048</item>
+    </string-array>
+
 </resources>

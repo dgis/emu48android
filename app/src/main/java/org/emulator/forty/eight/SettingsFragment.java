@@ -31,7 +31,9 @@ import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.Spinner;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -177,10 +179,12 @@ public class SettingsFragment extends AppCompatDialogFragment {
 		Preference preferenceSdCard = null;
 
 		private ActivityResultLauncher<Intent> sdCardImageLauncher = null;
+		private ActivityResultLauncher<Intent> sdCardCreateLauncher = null;
+		private int createSdCardSizeMB = 16;
 
 		@Override
 		public void onCreate(@Nullable Bundle savedInstanceState) {
-			// It must be registered before onStart() to pick an SD card image with the document picker.
+			// They must be registered before onStart() to pick or to make an SD card image with the document picker.
 			sdCardImageLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
 				if(result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
 					Uri uri = result.getData().getData();
@@ -189,6 +193,21 @@ public class SettingsFragment extends AppCompatDialogFragment {
 						settings.putString("settings_sdcard", url);
 						Utils.makeUriPersistable(requireContext(), result.getData(), uri);
 						updateSdCardFilename(url);
+					}
+				}
+			});
+			sdCardCreateLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+				if(result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+					Uri uri = result.getData().getData();
+					if(uri != null) {
+						String url = uri.toString();
+						// Keep the access to the new file, then fill it with a new FAT16 volume of the chosen size.
+						Utils.makeUriPersistable(requireContext(), result.getData(), uri);
+						if(NativeLib.createSdCardImage(url, createSdCardSizeMB)) {
+							settings.putString("settings_sdcard", url);
+							updateSdCardFilename(url);
+						} else
+							Utils.showAlert(requireContext(), getString(R.string.settings_sdcard_create_failed));
 					}
 				}
 			});
@@ -410,27 +429,58 @@ public class SettingsFragment extends AppCompatDialogFragment {
 				preferenceSdCard.setEnabled(!NativeLib.isDocumentAvailable() || NativeLib.getCurrentModel() == 'Q');
 				updateSdCardFilename(settings.getString(preferenceSdCard.getKey(), ""));
 				preferenceSdCard.setOnPreferenceClickListener(preference -> {
-					String[] items = {
-							getString(R.string.settings_sdcard_choose_title),
-							getString(R.string.settings_sdcard_none)
-					};
-					new AlertDialog.Builder(requireContext())
-							.setTitle(R.string.settings_sdcard_title)
-							.setItems(items, (dialog, which) -> {
-								if(which == 0) {
-									Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-									intent.addCategory(Intent.CATEGORY_OPENABLE);
-									intent.setType("*/*");
-									intent.putExtra(Intent.EXTRA_TITLE, "sdcard.img");
-									sdCardImageLauncher.launch(intent);
-								} else {
-									// The calculator runs without card.
-									settings.putString(preferenceSdCard.getKey(), "");
-									updateSdCardFilename("");
-								}
-							})
-							.setNegativeButton(R.string.message_cancel, (dialog, which) -> {})
-							.show();
+					AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(requireContext());
+					View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.alert_sdcard_image, null);
+					dialogBuilder.setTitle(R.string.settings_sdcard_title);
+					dialogBuilder.setView(dialogView);
+					dialogBuilder.setNegativeButton(R.string.message_cancel, (dialog, which) -> {});
+					AlertDialog alertDialog = dialogBuilder.create();
+
+					dialogView.findViewById(R.id.textViewSdCardChoose).setOnClickListener(v -> {
+						// Use an image which already exists.
+						alertDialog.dismiss();
+						Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+						intent.addCategory(Intent.CATEGORY_OPENABLE);
+						intent.setType("*/*");
+						intent.putExtra(Intent.EXTRA_TITLE, "sdcard.img");
+						sdCardImageLauncher.launch(intent);
+					});
+
+					dialogView.findViewById(R.id.textViewSdCardNone).setOnClickListener(v -> {
+						// The calculator runs without card.
+						settings.putString(preferenceSdCard.getKey(), "");
+						updateSdCardFilename("");
+						alertDialog.dismiss();
+					});
+
+					// The same sizes as the Windows "Memory cards" page: 16 MB to 2 GB.
+					Spinner spinnerSdCardSize = dialogView.findViewById(R.id.spinnerSdCardSize);
+					ArrayAdapter<CharSequence> sdCardSizeAdapter = ArrayAdapter.createFromResource(requireContext(),
+							R.array.settings_sdcard_size_item, android.R.layout.simple_spinner_item);
+					sdCardSizeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+					spinnerSdCardSize.setAdapter(sdCardSizeAdapter);
+
+					dialogView.findViewById(R.id.buttonSdCardCreate).setOnClickListener(v -> {
+						String[] sizeValues = getResources().getStringArray(R.array.settings_sdcard_size_value);
+						int position = spinnerSdCardSize.getSelectedItemPosition();
+						int sizeMB = 16;
+						if(position >= 0 && position < sizeValues.length) {
+							try {
+								sizeMB = Integer.parseInt(sizeValues[position]);
+							} catch (NumberFormatException ignored) {
+								// Keep the smallest size.
+							}
+						}
+						alertDialog.dismiss();
+						createSdCardSizeMB = sizeMB;
+						Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+						intent.addCategory(Intent.CATEGORY_OPENABLE);
+						intent.setType("*/*");
+						intent.putExtra(Intent.EXTRA_TITLE, "sdcard-" + sizeMB + "MB.img");
+						sdCardCreateLauncher.launch(intent);
+					});
+
+					alertDialog.show();
 					return true;
 				});
 			}

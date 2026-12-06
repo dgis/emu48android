@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingStart="12dp"
+	android:paddingEnd="12dp">
+
+	<TextView
+		android:id="@+id/textViewSdCardChoose"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?android:attr/selectableItemBackground"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
+		android:paddingStart="8dp"
+		android:paddingEnd="8dp"
+		android:text="@string/settings_sdcard_choose_title" />
+
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingTop="8dp"
+		android:paddingStart="8dp"
+		android:paddingEnd="8dp"
+		android:text="@string/settings_sdcard_create_summary" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:paddingStart="4dp"
+		android:paddingEnd="4dp"
+		tools:ignore="UselessParent">
+
+		<Spinner
+			android:id="@+id/spinnerSdCardSize"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1" />
+
+		<Button
+			android:id="@+id/buttonSdCardCreate"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/settings_sdcard_create_title" />
+	</LinearLayout>
+
+	<TextView
+		android:id="@+id/textViewSdCardNone"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?android:attr/selectableItemBackground"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
+		android:paddingStart="8dp"
+		android:paddingEnd="8dp"
+		android:text="@string/settings_sdcard_none" />
+
+</LinearLayout>
