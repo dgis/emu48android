@@ -7,7 +7,7 @@
  *
  */
 
-//   The SD card of the 49g+/50g: a FAT16 image file (fat16.c) that the
+//   The SD card of the 49g+/50g: a FAT16 image file (FAT16.C) that the
 //   selectors 60 to 66 of the Saturnator's BUSCC reach.  The firmware turns
 //   a port path into a file name with 62, reads, writes and removes the file
 //   with 60, lists a directory with 63, asks for the card with 64 and

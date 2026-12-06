@@ -390,7 +390,7 @@ DWORD RPL_ObjectSize(BYTE *o,DWORD s)
 DWORD RPL_CreateTemp(DWORD l,BOOL bGarbageCol)
 {
 	DWORD a, b, c;
-	BYTE *p;
+	BYTE *p = NULL;
 
 	l += 6;									// memory for link field (5) + marker (1) and end
 	b = Read5(RSKTOP);						// tail address of rtn stack
@@ -402,19 +402,20 @@ DWORD RPL_CreateTemp(DWORD l,BOOL bGarbageCol)
 		c = Read5(DSKTOP);					// reload top of data stack
 	}
 	a = Read5(TEMPTOP);						// tail address of top object
-	if (a >= b || (b+l)>c) return 0;		// check if now there's enough memory to move DSKTOP
+	if (a > b || (b+l) > c) return 0;		// check if now there's enough memory to move DSKTOP
+	// an empty return stack has no nibbles to move
+	if (a < b && (p = (LPBYTE)malloc(b-a)) == NULL) return 0;
 	Write5(TEMPTOP, a+l);					// adjust new end of top object
 	Write5(RSKTOP,  b+l);					// adjust new end of rtn stack
 	Write5(AVMEM, (c-b-l)/5);				// calculate free memory (*5 nibbles)
-	if ((p = (LPBYTE)malloc(b-a)))			// move down rtn stack
+	if (p != NULL)							// move down rtn stack
 	{
 		Npeek(p,a,b-a);
 		Nwrite(p,a+l,b-a);
 		free(p);
-		Write5(a+l-5,l);					// set object length field
-		return (a+1);						// return base address of new object
 	}
-	return 0;								// error
+	Write5(a+l-5,l);						// set object length field
+	return (a+1);							// return base address of new object
 }
 
 UINT RPL_Depth(VOID)
