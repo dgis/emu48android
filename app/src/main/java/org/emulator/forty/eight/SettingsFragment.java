@@ -16,10 +16,12 @@ package org.emulator.forty.eight;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
@@ -43,7 +45,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDialog;
 import androidx.appcompat.app.AppCompatDialogFragment;
 import androidx.appcompat.widget.Toolbar;
-import androidx.fragment.app.Fragment;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SeekBarPreference;
@@ -55,6 +56,10 @@ import org.emulator.calculator.Utils;
 import org.emulator.calculator.usbserial.DevicesDialogFragment;
 import org.emulator.calculator.usbserial.DevicesFragment;
 
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 
@@ -182,6 +187,10 @@ public class SettingsFragment extends AppCompatDialogFragment {
 		private ActivityResultLauncher<Intent> sdCardCreateLauncher = null;
 		private int createSdCardSizeMB = 16;
 
+		private ActivityResultLauncher<Intent> port2FileLauncher = null;
+		private ActivityResultLauncher<Intent> port2CreateLauncher = null;
+		private int createRamCardSizeKB = 32;
+
 		@Override
 		public void onCreate(@Nullable Bundle savedInstanceState) {
 			// They must be registered before onStart() to pick or to make an SD card image with the document picker.
@@ -208,6 +217,32 @@ public class SettingsFragment extends AppCompatDialogFragment {
 							updateSdCardFilename(url);
 						} else
 							Utils.showAlert(requireContext(), getString(R.string.settings_sdcard_create_failed));
+					}
+				}
+			});
+			port2FileLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+				if(result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+					Uri uri = result.getData().getData();
+					if(uri != null) {
+						String url = uri.toString();
+						settings.putString("settings_port2load", url);
+						Utils.makeUriPersistable(requireContext(), result.getData(), uri);
+						updatePort2LoadFilename(url);
+					}
+				}
+			});
+			port2CreateLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+				if(result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+					Uri uri = result.getData().getData();
+					if(uri != null) {
+						String url = uri.toString();
+						// Keep the access to the new file, then fill it with zeros of the chosen size.
+						Utils.makeUriPersistable(requireContext(), result.getData(), uri);
+						if(makeRamCardFile(url, createRamCardSizeKB)) {
+							settings.putString("settings_port2load", url);
+							updatePort2LoadFilename(url);
+						} else
+							Utils.showAlert(requireContext(), getString(R.string.settings_port2load_create_failed));
 					}
 				}
 			});
@@ -381,13 +416,59 @@ public class SettingsFragment extends AppCompatDialogFragment {
 
 				updatePort2LoadFilename(settings.getString(preferencePort2load.getKey(), ""));
 				preferencePort2load.setOnPreferenceClickListener(preference -> {
-					Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-					intent.addCategory(Intent.CATEGORY_OPENABLE);
-					intent.setType("*/*");
-					intent.putExtra(Intent.EXTRA_TITLE, "shared.bin");
-					Fragment parentFragment = getParentFragment();
-					if (parentFragment != null)
-						parentFragment.startActivityForResult(intent, MainActivity.INTENT_PORT2LOAD);
+					AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(requireContext());
+					View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.alert_port2_file, null);
+					dialogBuilder.setTitle(R.string.settings_port2load_title);
+					dialogBuilder.setView(dialogView);
+					dialogBuilder.setNegativeButton(R.string.message_cancel, (dialog, which) -> {});
+					AlertDialog alertDialog = dialogBuilder.create();
+
+					dialogView.findViewById(R.id.textViewPort2Choose).setOnClickListener(v -> {
+						// Use a file which already exists.
+						alertDialog.dismiss();
+						Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+						intent.addCategory(Intent.CATEGORY_OPENABLE);
+						intent.setType("*/*");
+						intent.putExtra(Intent.EXTRA_TITLE, "shared.bin");
+						port2FileLauncher.launch(intent);
+					});
+
+					dialogView.findViewById(R.id.textViewPort2None).setOnClickListener(v -> {
+						// No Port 2 file: the port is left without card.
+						settings.putString(preferencePort2load.getKey(), "");
+						updatePort2LoadFilename("");
+						alertDialog.dismiss();
+					});
+
+					Spinner spinnerRamCardSize = dialogView.findViewById(R.id.spinnerRamCardSize);
+					ArrayAdapter<CharSequence> ramCardSizeAdapter = ArrayAdapter.createFromResource(requireContext(),
+							R.array.ram_cards, android.R.layout.simple_spinner_item);
+					ramCardSizeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+					spinnerRamCardSize.setAdapter(ramCardSizeAdapter);
+
+					dialogView.findViewById(R.id.buttonRamCardCreate).setOnClickListener(v -> {
+						String[] sizeValues = getResources().getStringArray(R.array.ram_cards_value);
+						int position = spinnerRamCardSize.getSelectedItemPosition();
+						String sizeTitle = "32kb";
+						int sizeKB = 32;
+						if(position >= 0 && position < sizeValues.length) {
+							try {
+								sizeKB = Integer.parseInt(sizeValues[position]);
+								sizeTitle = sizeKB < 1024 ? sizeKB + "kb" : (sizeKB / 1024) + "mb";
+							} catch (NumberFormatException ignored) {
+								// Keep the smallest size.
+							}
+						}
+						alertDialog.dismiss();
+						createRamCardSizeKB = sizeKB;
+						Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+						intent.addCategory(Intent.CATEGORY_OPENABLE);
+						intent.setType("*/*");
+						intent.putExtra(Intent.EXTRA_TITLE, "shared-" + sizeTitle + ".bin");
+						port2CreateLauncher.launch(intent);
+					});
+
+					alertDialog.show();
 					return true;
 				});
 			}
@@ -536,35 +617,43 @@ public class SettingsFragment extends AppCompatDialogFragment {
 			}
 		}
 
+		/**
+		 * Fill the document the system has just made with a RAM card of sizeKB kilobytes:
+		 * the same content as the "Create RAM Card" menu item, which is the file MapPort2()
+		 * of files.c expects (twice the size, filled with zeros).
+		 */
+		private boolean makeRamCardFile(String url, int sizeKB) {
+			ContentResolver contentResolver = requireContext().getContentResolver();
+			try (ParcelFileDescriptor pfd = contentResolver.openFileDescriptor(Uri.parse(url), "w");
+				 OutputStream outputStream = pfd != null ? new FileOutputStream(pfd.getFileDescriptor()) : null) {
+				if(outputStream == null)
+					return false;
+				int size = 2 * sizeKB;
+				byte[] zero = new byte[1024];
+				Arrays.fill(zero, (byte) 0);
+				for (int i = 0; i < size; i++)
+					outputStream.write(zero);
+				outputStream.flush();
+				return true;
+			} catch (IOException | SecurityException e) {
+				Log.w(TAG, "makeRamCardFile() " + e.getMessage());
+				return false;
+			}
+		}
+
 		void updatePort2LoadFilename(String port2Filename) {
 			if(preferencePort2load != null) {
-				String displayName = port2Filename;
-				try {
-					displayName = Utils.getFileName(getActivity(), port2Filename);
-				} catch (Exception e) {
-					// Do nothing
+				String displayName = getString(R.string.settings_port2load_none);
+				if(port2Filename != null && !port2Filename.isEmpty()) {
+					displayName = port2Filename;
+					try {
+						displayName = Utils.getFileName(getActivity(), port2Filename);
+					} catch (Exception e) {
+						// Do nothing
+					}
 				}
 				preferencePort2load.setSummary(displayName);
 			}
 		}
-	}
-
-	@Override
-	public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-		if(resultCode == Activity.RESULT_OK && data != null) {
-			if(requestCode == MainActivity.INTENT_PORT2LOAD) {
-				Uri uri = data.getData();
-				String url;
-				if (uri != null) {
-					if(debug) Log.d(TAG, "onActivityResult INTENT_PORT2LOAD " + uri.toString());
-					url = uri.toString();
-					settings.putString("settings_port2load", url);
-					Utils.makeUriPersistable(requireContext(), data, uri);
-					if(generalPreferenceFragment != null)
-						generalPreferenceFragment.updatePort2LoadFilename(url);
-				}
-			}
-		}
-		super.onActivityResult(requestCode, resultCode, data);
 	}
 }

@@ -69,6 +69,9 @@ Version 3.5 (2026-12-10)
     of win32-layer.c is unlink(), which cannot remove a "content://" file.
   * A state file keeps the image it already names; the state files without a card take
     the image defined here, and the setting shows the image really mounted.
+- Refactor the "Port 2 File" setting with the same dialog as the SD card:
+  choose an existing file, create a new RAM card of 32kb to 4mb, or take none.
+  The menu item "Create RAM Card (HP48)..." is removed, it is now done from there.
 
 
 Version 3.2 (2026-09-26)

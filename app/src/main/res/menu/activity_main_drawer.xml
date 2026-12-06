@@ -112,10 +112,6 @@
     </item>
     <item android:title="@string/nav_tool">
         <menu>
-            <item
-                android:id="@+id/nav_create_ram_card"
-                android:icon="@drawable/ic_memory_black_24dp"
-                android:title="@string/nav_create_ram_card" />
 	        <item
 		        android:id="@+id/nav_manage_flash_rom"
 		        android:icon="@drawable/ic_description_black_24dp"

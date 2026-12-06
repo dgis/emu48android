@@ -56,6 +56,16 @@
         <item>@string/ram_cards_item_5</item>
         <item>@string/ram_cards_item_6</item>
     </string-array>
+    <!-- The size in kilobytes of the RAM card of the HP48SX/GX, for the same items as above -->
+    <string-array name="ram_cards_value">
+        <item>32</item>
+        <item>128</item>
+        <item>256</item>
+        <item>512</item>
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+    </string-array>
 
     <string-array name="settings_printer_model_item">
         <item>@string/settings_printer_model_item_0</item>

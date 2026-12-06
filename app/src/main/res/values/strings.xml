@@ -50,7 +50,6 @@
     <string name="nav_show_printer">Show the Printer Simulator...</string>
     <string name="nav_virtual_keyboard">Virtual Keyboard</string>
     <string name="nav_tool">Tool</string>
-	<string name="nav_create_ram_card">Create RAM Card (HP48)...</string>
 	<string name="nav_manage_flash_rom">Manage Flash ROM (HP49)...</string>
     <string name="nav_macro_record">Record Macro...</string>
     <string name="nav_macro_play">Play Macro...</string>
@@ -73,7 +72,6 @@
     <string name="menu_printer_simulator_share_graphic">Share Graphic</string>
     <string name="menu_printer_simulator_change_paper">Change Paper (Erase)</string>
 
-	<string name="create_ram_card_title">Create RAM Card</string>
 	<string name="ram_cards_item_0">32kb (1 port: 2)</string>
 	<string name="ram_cards_item_1">128kb (1 port: 2)</string>
 	<string name="ram_cards_item_2">256kb (2 ports: 2,3)</string>
@@ -209,6 +207,11 @@
     <string name="settings_port2en_title">Port 2 is Plugged</string>
     <string name="settings_port2wr_title">Port 2 is Writable</string>
     <string name="settings_port2load_title">Port 2 File</string>
+	<string name="settings_port2load_choose_title">Choose a Port 2 file…</string>
+	<string name="settings_port2load_create_summary">Create a new RAM Card:</string>
+	<string name="settings_port2load_create_title">Create</string>
+	<string name="settings_port2load_none">None</string>
+	<string name="settings_port2load_create_failed">The RAM card file could not be created.</string>
 	<string name="settings_category_memory_cards_hp49_title">Memory Cards HP49/50</string>
 	<string name="settings_flash_port2_title">Port 2 Flash File</string>
 	<string name="settings_flash_port2_dialog_description">This file can be set from the main menu item "Manage Flash ROM (HP49)...".</string>
