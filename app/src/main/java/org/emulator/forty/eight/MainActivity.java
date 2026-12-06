@@ -741,6 +741,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             showCalculatorView(true);
             displayFilename("");
             showKMLLog();
+            // Plug the SD card image defined in the settings (Port 3 of the HP49G+/HP50G).
+            syncSdCardSettings();
             if(kmlScriptFolder != null) {
 	            // Note: kmlScriptFolder should be equal to kmlFolderURL!
 	            // We keep the global settings_kml_folder distinct from embedded settings_kml_folder_embedded.
@@ -1653,6 +1655,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 		if(result > 0) {
 			// Copy the port1 settings from the state file to the settings (for the UI).
 	        setPort1Settings(NativeLib.getPort1Plugged(), NativeLib.getPort1Writable());
+			// Copy the SD card image named by the state file, or plug the one defined in the settings (Port 3 of the HP49G+/HP50G).
+			syncSdCardSettings();
 			// State file successfully opened.
 			String currentKml = NativeLib.getCurrentKml();
 			if(kmlScriptFolder == null || currentKml.startsWith("document:")) {
@@ -2248,6 +2252,30 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 	    }
     }
 
+    /**
+     * Synchronise the SD card image (the Port 3 of the HP49G+/HP50G) between the settings and the emulator.
+     * A state file keeps the card image it names; the other ones take the image defined in the settings.
+     * The settings are then updated with the image really mounted by the emulator.
+     */
+    private void syncSdCardSettings() {
+        if(NativeLib.getCurrentModel() != 'Q' || !NativeLib.isDocumentAvailable())
+            return;
+
+        String sdFilename = NativeLib.getSdFilename();
+        if(sdFilename == null)
+            sdFilename = "";
+        if(sdFilename.isEmpty()) {
+            // The state file has no card: plug the one defined in the settings, if any.
+            NativeLib.setConfiguration("settings_sdcard", 0, 0, 0, settings.getString("settings_sdcard", ""));
+            String pluggedSdFilename = NativeLib.getSdFilename();
+            if(pluggedSdFilename != null)
+                sdFilename = pluggedSdFilename;
+        }
+        // Show in the settings the image really used by the emulator.
+        if(!sdFilename.equals(settings.getString("settings_sdcard", "")))
+            settings.putString("settings_sdcard", sdFilename);
+    }
+
     private void updateFromPreferences(String key, boolean isDynamic) {
         int isDynamicValue = isDynamic ? 1 : 0;
         if(key == null) {
@@ -2257,7 +2285,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                     "settings_background_kml_color", "settings_background_fallback_color",
 					"settings_printer_model", "settings_macro",
                     "settings_kml", "settings_port1", "settings_port2",
-                    "settings_flash_port2",
+                    "settings_flash_port2", "settings_sdcard",
                     "settings_serial_ports_wire", "settings_serial_ports_ir", "settings_serial_slowdown" };
 			for (String settingKey : settingKeys)
                 updateFromPreferences(settingKey, false);
@@ -2372,7 +2400,18 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 							settings.getBoolean("settings_port2wr", false) ? 1 : 0,
 							settings.getString("settings_port2load", ""));
                     break;
-	            case "settings_flash_port2":
+	            case "settings_sdcard":
+                    String settingsSdCardUrl = settings.getString("settings_sdcard", "");
+                    if(settingsSdCardUrl == null)
+                        settingsSdCardUrl = "";
+                    NativeLib.setConfiguration("settings_sdcard", isDynamicValue, 0, 0, settingsSdCardUrl);
+                    // The emulator refuses an image which is not a SD card image of 16 MB to 2 GB: report it to the user.
+                    if(isDynamic && !settingsSdCardUrl.isEmpty()
+                    && NativeLib.getCurrentModel() == 'Q' && NativeLib.isDocumentAvailable()
+                    && NativeLib.getSdFilename().isEmpty())
+                        showAlert(getString(R.string.message_sdcard_not_an_image), true);
+                    break;
+                case "settings_flash_port2":
 		            String settingsFlashPort2Url = settings.getString("settings_flash_port2", null);
 	            	if(settingsFlashPort2Url != null)
 			            loadFlashROM(Uri.parse(settingsFlashPort2Url), null);

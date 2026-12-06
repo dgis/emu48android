@@ -280,6 +280,11 @@ HANDLE CreateFile(LPCTSTR lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
 			useOpenFileFromContentResolver = TRUE;
 			if (fd == -2) {
 				FILE_LOGD("CreateFile() openFileFromContentResolver() %d", errno);
+#if EMUXX == 48
+				// The SD card image of the HP49G+/HP50G (Port 3): without the write permission, it is only a
+				// protected card (sdcard.c), so it must not be reported as a security error of the KML script.
+				if (_tcscmp(lpFileName, szSdFilename) != 0)
+#endif
 				securityExceptionOccured = TRUE;
 			}
 		} else if (szCurrentContentDirectory) {

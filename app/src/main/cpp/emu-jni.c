@@ -651,6 +651,12 @@ JNIEXPORT jboolean JNICALL Java_org_emulator_calculator_NativeLib_getPort1Writab
     return (jboolean) ((Chipset.cards_status & PORT1_WRITE) != 0);
 }
 
+// the SD card image really mounted by the emulator (empty without one), see setConfiguration("settings_sdcard")
+JNIEXPORT jstring JNICALL Java_org_emulator_calculator_NativeLib_getSdFilename(JNIEnv *env, jobject thisz) {
+    jstring result = (*env)->NewStringUTF(env, szSdFilename);
+    return result;
+}
+
 JNIEXPORT jboolean JNICALL Java_org_emulator_calculator_NativeLib_getSoundEnabled(JNIEnv *env, jobject thisz) {
     return (jboolean) soundAvailable;
 }
@@ -1315,6 +1321,32 @@ JNIEXPORT void JNICALL Java_org_emulator_calculator_NativeLib_setConfiguration(J
                 Chipset.wPort2Crc = wPort2Crc;
             }
 	        //LOGE("NativeLib_setConfiguration port2 end SwitchToState %d", nOldState);
+            SwitchToState(nOldState);
+        }
+    } else if(_tcscmp(_T("settings_sdcard"), configKey) == 0) {
+        // HP49G+/HP50G: the SD card of the port3 (sdcard.c), as the "Memory cards" page does under Windows.
+        // The image is named by an URL "content://", and the path is kept in the document by SaveDocument().
+        LPCTSTR szNewSdFilename = configStringValue ? configStringValue : _T("");
+
+        if (cCurrentRomType=='Q' && bDocumentAvail && _tcscmp(szSdFilename, szNewSdFilename) != 0) {
+            UINT nOldState = SwitchToState(SM_INVALID);
+
+            SdCardClose();			// release the old card
+            lstrcpyn(szSdFilename,szNewSdFilename,ARRAYSIZEOF(szSdFilename));
+            if (szSdFilename[0] != 0 && !SdCardOpen())
+                szSdFilename[0] = '\0';	// none: the calculator goes on without a card
+            // the card the document keeps when it is saved
+            lstrcpyn(Chipset.szSdCard,szSdFilename,ARRAYSIZEOF(Chipset.szSdCard));
+
+            // card changed and card detection enabled
+            if (   (Chipset.IORam[CARDCTL] & ECDT) != 0 && (Chipset.IORam[TIMER2_CTRL] & RUN) != 0
+                   )
+            {
+                Chipset.HST |= MP;		// set Module Pulled
+                IOBit(SRQ2,NINT,FALSE);	// set NINT to low
+                Chipset.SoftInt = TRUE;	// set interrupt
+                bInterrupt = TRUE;
+            }
             SwitchToState(nOldState);
         }
     } else if(_tcscmp(_T("settings_serial_ports_wire"), configKey) == 0) {

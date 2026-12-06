@@ -61,7 +61,13 @@ CHANGES
 Version 3.5 (2026-12-10)
 
 - Updated source code with Emu48 version 1.68+.
-- (TODO: Add SDCard support).
+- Add the SD card image selection of the Port 3 (HP49G+/HP50G) in the settings,
+  "Memory Cards HP49/50" > "SD Card Image (Port 3)":
+  * The image is a FAT16 file from 16 MB to 2 GB, and it must already exist: creating
+    a new image is not supported yet (CREATE_NEW is not handled by CreateFile() of
+    win32-layer.c, and DeleteFile() cannot remove a "content://" file).
+  * A state file keeps the image it already names; the state files without a card take
+    the image defined here, and the setting shows the image really mounted.
 
 
 Version 3.2 (2026-09-26)

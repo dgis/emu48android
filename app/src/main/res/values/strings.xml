@@ -108,6 +108,7 @@
 	<string name="message_open_kml_not_found_alert">"Cannot find the KML template file, sorry."</string>
 	<string name="message_open_port2_file_not_found">Port 2 File not Found</string>
 	<string name="message_open_port2_file_not_found_description">The port 2 file "%s" cannot be found. You should select it again, please.</string>
+    <string name="message_sdcard_not_an_image">This file is not an SD card image of 16 MB to 2 GB.</string>
     <string name="message_state_saved">State saved in %s</string>
 	<string name="message_state_and_flash_saved">State %s and flash %s saved</string>
     <string name="message_do_you_want_to_save">Do you want to save changes?\n(BACK to cancel)</string>
@@ -211,6 +212,9 @@
 	<string name="settings_category_memory_cards_hp49_title">Memory Cards HP49/50</string>
 	<string name="settings_flash_port2_title">Port 2 Flash File</string>
 	<string name="settings_flash_port2_dialog_description">This file can be set from the main menu item "Manage Flash ROM (HP49)...".</string>
+	<string name="settings_sdcard_title">SD Card Image (Port 3)</string>
+	<string name="settings_sdcard_none">None</string>
+	<string name="settings_sdcard_choose_title">Choose an SD card image…</string>
 
     <string name="settings_category_printer_title">Printer Simulator</string>
     <string name="settings_printer_model_title">Printer Model</string>

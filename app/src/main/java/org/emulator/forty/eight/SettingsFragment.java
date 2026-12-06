@@ -33,6 +33,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.EditText;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -172,6 +174,26 @@ public class SettingsFragment extends AppCompatDialogFragment {
 	public static class GeneralPreferenceFragment extends PreferenceFragmentCompat {
 
 		Preference preferencePort2load = null;
+		Preference preferenceSdCard = null;
+
+		private ActivityResultLauncher<Intent> sdCardImageLauncher = null;
+
+		@Override
+		public void onCreate(@Nullable Bundle savedInstanceState) {
+			// It must be registered before onStart() to pick an SD card image with the document picker.
+			sdCardImageLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+				if(result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+					Uri uri = result.getData().getData();
+					if(uri != null) {
+						String url = uri.toString();
+						settings.putString("settings_sdcard", url);
+						Utils.makeUriPersistable(requireContext(), result.getData(), uri);
+						updateSdCardFilename(url);
+					}
+				}
+			});
+			super.onCreate(savedInstanceState);
+		}
 
 		@Override
 		public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -380,6 +402,40 @@ public class SettingsFragment extends AppCompatDialogFragment {
 			}
 
 
+			// SD card image of the HP49G+/HP50G (Port 3)
+
+			preferenceSdCard = findPreference("settings_sdcard");
+			if(preferenceSdCard != null) {
+				// Only the HP49G+/HP50G has this port; without a loaded document, the image is chosen as the default one.
+				preferenceSdCard.setEnabled(!NativeLib.isDocumentAvailable() || NativeLib.getCurrentModel() == 'Q');
+				updateSdCardFilename(settings.getString(preferenceSdCard.getKey(), ""));
+				preferenceSdCard.setOnPreferenceClickListener(preference -> {
+					String[] items = {
+							getString(R.string.settings_sdcard_choose_title),
+							getString(R.string.settings_sdcard_none)
+					};
+					new AlertDialog.Builder(requireContext())
+							.setTitle(R.string.settings_sdcard_title)
+							.setItems(items, (dialog, which) -> {
+								if(which == 0) {
+									Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+									intent.addCategory(Intent.CATEGORY_OPENABLE);
+									intent.setType("*/*");
+									intent.putExtra(Intent.EXTRA_TITLE, "sdcard.img");
+									sdCardImageLauncher.launch(intent);
+								} else {
+									// The calculator runs without card.
+									settings.putString(preferenceSdCard.getKey(), "");
+									updateSdCardFilename("");
+								}
+							})
+							.setNegativeButton(R.string.message_cancel, (dialog, which) -> {})
+							.show();
+					return true;
+				});
+			}
+
+
 			// Serial ports
 
 			Preference preferenceSerialPortsWire = findPreference("settings_serial_ports_wire");
@@ -412,6 +468,21 @@ public class SettingsFragment extends AppCompatDialogFragment {
 					devicesDialogFragment.show(getChildFragmentManager(), "DevicesDialogFragment");
 					return true;
 				});
+			}
+		}
+
+		void updateSdCardFilename(String sdFilename) {
+			if(preferenceSdCard != null) {
+				String displayName = getString(R.string.settings_sdcard_none);
+				if(sdFilename != null && !sdFilename.isEmpty()) {
+					displayName = sdFilename;
+					try {
+						displayName = Utils.getFileName(getActivity(), sdFilename);
+					} catch (Exception e) {
+						// Do nothing
+					}
+				}
+				preferenceSdCard.setSummary(displayName);
 			}
 		}
 

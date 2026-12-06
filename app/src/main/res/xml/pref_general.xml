@@ -175,7 +175,12 @@
 	        android:title="@string/settings_flash_port2_title"
 	        android:summary=""
 	        />
-    </PreferenceCategory>
+		<Preference
+			android:key="settings_sdcard"
+			android:title="@string/settings_sdcard_title"
+			android:summary="@string/settings_sdcard_none"
+			/>
+	</PreferenceCategory>
 
 	<PreferenceCategory android:title="@string/settings_category_serial_ports_title">
 		<Preference
