@@ -58,6 +58,13 @@ LINKS
 
 CHANGES
 
+Version 3.5 (2026-12-10)
+
+- Updated source code with Emu48 version 1.68+.
+- Add the SD card image selection of the Port 3 (HP49G+/HP50G) in the settings.
+- Refactor the "Port 2 File" setting with the same dialog as the SD card and remove former menu item "Create RAM Card (HP48)...".
+
+
 Version 3.2 (2026-09-26)
 
 - Fix status bar and navigation bar colors (white on white) issue in light mode.
